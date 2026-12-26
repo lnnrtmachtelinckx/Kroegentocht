@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="nl-BE"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>De Bierstappers – Marginale Kroegentocht</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Graduate&family=Barlow+Semi+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--g:#14432f;--c:#f3e8c8;--m:#d9a420;--b:#7a1f2b;--k:#1d1a14}
+*{box-sizing:border-box}body{margin:0;background:var(--c);color:var(--k);font:17px/1.35 'Barlow Semi Condensed',sans-serif;padding-bottom:80px}
+header{background:repeating-linear-gradient(90deg,var(--g) 0 34px,#1b533b 34px 68px);color:var(--c);text-align:center;padding:14px;border-bottom:6px solid var(--m);box-shadow:0 10px 0 var(--b);margin-bottom:22px}
+h1,h2,h3,.num{font-family:Graduate,serif;font-weight:400;margin:0}h1{font-size:26px;text-shadow:3px 3px 0 var(--b)}h2{font-size:19px;color:var(--b);margin:18px 0 8px}
+main{max-width:640px;margin:auto;padding:0 12px}section{display:none}section.on{display:block}
+button,select,input,textarea{font:inherit;border-radius:8px;border:2px solid var(--g);padding:10px;background:#fffaf0;color:var(--k);max-width:100%}
+button{font-weight:700;cursor:pointer;min-height:46px}.big{width:100%;background:var(--b);color:var(--c);border-color:var(--k);font:20px Graduate,serif;box-shadow:0 4px 0 var(--k);margin:10px 0}
+select,textarea,.full{width:100%}
+.board{background:var(--k);color:var(--m);border:5px solid var(--g);border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:2px;padding:8px}.board .num{font-size:25px}.board small{color:var(--c);display:block}
+.bar{height:18px;border:2px solid var(--g);border-radius:9px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:repeating-linear-gradient(45deg,var(--m) 0 10px,var(--b) 10px 20px)}
+.row{display:flex;gap:10px;align-items:center;border-bottom:2px dashed #14432f55;padding:8px 0}.row>div{flex:1;min-width:0}
+.shirt{flex:none;width:44px;height:40px;background:var(--g);color:var(--c);display:grid;place-items:center;font:16px Graduate,serif;clip-path:polygon(22% 0,38% 0,50% 14%,62% 0,78% 0,100% 24%,84% 42%,78% 36%,78% 100%,22% 100%,22% 36%,16% 42%,0 24%)}
+.visited{background:var(--m);color:var(--k)}.closed{background:var(--b)}.none{background:#777}
+#map{height:66vh;border:4px solid var(--g);border-radius:10px}.pin{width:30px!important;height:30px!important;border-radius:50%;border:3px solid #fff;background:var(--g);color:#fff;display:grid;place-items:center;font:13px Graduate,serif;box-shadow:0 2px 5px #0008}
+.msg{background:var(--m);border:2px solid var(--k);border-radius:8px;padding:10px;margin:8px 0}.msg:empty{display:none}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--g);padding:6px;gap:6px;z-index:1000}nav button{flex:1;background:var(--g);color:var(--c);border-color:var(--c)}nav button.on{background:var(--m);color:var(--k)}
+dialog{width:min(94vw,520px);max-height:90vh;background:var(--c);border:5px double var(--g);border-radius:12px;padding:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.scores{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.sel{background:var(--g);color:var(--c)}
+</style></head><body>
+<header><div>⚽ 🍺 🚲</div><h1>De Bierstappers</h1><div>Marginale Kroegentocht van Ninove</div></header>
+<main>
+<div class="msg" id="msg"></div>
+<section id="stand" class="on">
+ <h3 id="slogan"></h3><p id="next"></p>
+ <div class="board" id="board"></div><div class="bar"><i id="prog"></i></div>
+ <label>Startcafé<select id="start"></select></label>
+ <button class="big" id="opt">OPTIMALISEER ONZE KROEGENTOCHT</button>
+ <h2>De opstelling</h2><div id="route"></div>
+ <h2>Klassement der tapkasten</h2><div id="rank"></div>
+</section>
+<section id="kaart"><div class="msg" id="place"></div><div id="map"></div><p>Groen: te bezoeken. Geel: bezocht. Bordeaux: gesloten. Grijs: doet niet mee.</p></section>
+<section id="cafes"><button class="big" id="add">+ Café toevoegen</button><div id="list"></div></section>
+<section id="kleed">
+ <h2>Speler</h2><input class="full" id="me" placeholder="Jouw naam">
+ <h2>OpenRouteService-sleutel</h2><input class="full" id="key" type="password" placeholder="Plak hier je API-sleutel">
+ <h2>Gegevens delen</h2><div class="grid"><button id="exp">Exporteer</button><button id="imp">Importeer</button></div><input type="file" id="file" accept=".json" hidden>
+ <button class="full" id="reset">Nieuwe tocht (wis check-ins)</button>
+ <h2>Zo speel je</h2><p>1. Vul je naam en sleutel in. 2. Kies het startcafé. 3. Druk op Optimaliseer. 4. Tik in elk café op zijn naam: check in, geef punten, vertrek.</p>
+</section>
+</main>
+<nav><button data-t="stand" class="on">Stand</button><button data-t="kaart">Kaart</button><button data-t="cafes">Cafés</button><button data-t="kleed">Kleedkamer</button></nav>
+<dialog id="dlg"></dialog>
+<script>
+/* CONFIG: sleutel hier invullen of in de Kleedkamer (veiliger bij online hosting) */
+const CONFIG={ORS_KEY:'',ORS:'https://api.openrouteservice.org/v2/'};
+/* Locaties: Google Places, 26/12/2026. Zonder coördinaten = zelf op kaart zetten. */
+const SEED=[
+['Cafe tuup','Gemeentehuisstraat 4, Meerbeke',50.8253069,4.0395932],
+['Cafe moesj','Gemeentehuisstraat 37, Meerbeke',50.8251358,4.0422397],
+['Cafe del rio','Brusselsesteenweg 19',50.8281669,4.0272837],
+['De leste zonde','Burchtstraat 30',50.8342615,4.0232933],
+['In den keizer','Burchtstraat 9',50.834546,4.0227603],
+['Gambrinus','Oudstrijdersplein 7',50.8354121,4.0222683],
+['The corner (Snooker Corner)','Lavendelstraat 27',50.8368985,4.0196676],['Nostalgie','Geraardsbergsestraat 60',50.8364567,4.0177382],['The shake','Guido Gezellestraat 1, Denderleeuw (mogelijk tijdelijk gesloten)',50.8835386,4.0814849],
+['St annakamer','Biezenstraat 20',50.8371205,4.0220574],
+['De wettel','Stationsstraat 69',50.8388667,4.0257108],
+['Vlaams huis','Pamelstraat 12',50.8370067,4.0267394],
+['Trappist','Graanmarkt 49',50.8354034,4.0253761],
+["'t Café As 't Past",'Koepoortstraat 2',50.8363482,4.0240956],['Den Blompot','Koepoortstraat 6',50.8363475,4.0243811],['Culture Pub (naast de bib)','Graanmarkt 12a',50.8358052,4.0235308],
+['De Nieuwe Klok','Graanmarkt 2',50.8353929,4.0234906],
+["Café A L'Aise",'Graanmarkt 14',50.8354796,4.0238783],
+["'t Oud Stadhuis",'Langemuntstraat 2',50.8354566,4.0228978]];
+const seed=()=>({start:'',planned:false,cafes:SEED.map((s,i)=>({id:'c'+i,name:s[0],addr:s[1]||'',lat:s[2]??null,lng:s[3]??null,on:s[0]!=='The shake',visited:0,closed:false,arr:'',dep:'',scores:{},notes:{}}))});
+/* Opslaglaag: vervang load/save door Supabase/Firebase en roep render() aan bij updates */
+const Store={k:'bierstappers1',load(){try{return JSON.parse(localStorage.getItem(this.k))}catch(e){return null}},save(d){try{localStorage.setItem(this.k,JSON.stringify(d))}catch(e){say('Opslaan lukt niet in deze browser. Exporteer je gegevens.')}},get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+/* Vul nieuwe locaties aan in eerder opgeslagen gegevens */
+function update(d){seed().cafes.forEach(n=>{const o=d.cafes.find(c=>c.id===n.id);if(o&&o.lat==null&&n.lat!=null)Object.assign(o,{name:n.name,addr:n.addr,lat:n.lat,lng:n.lng,on:n.on})});return d}
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),say=t=>$('msg').textContent=t;
+let S=update(Store.load()||seed()),R=null,placing=null,run=0,cache={};
+const by=id=>S.cafes.find(c=>c.id===id),has=c=>c.lat!=null,todo=c=>c.on&&!c.visited&&!c.closed;
+const avg=c=>{const v=Object.values(c.scores);return v.length?v.reduce((a,b)=>a+b)/v.length:null};
+const me=()=>$('me').value.trim()||'Anoniem',now=()=>new Date().toTimeString().slice(0,5);
+const km=m=>(m/1000).toFixed(1)+' km',min=s=>Math.round(s/60)+' min';
+
+/* Kaart */
+let map,layer,line;
+if(window.L){map=L.map('map').setView([50.835,4.026],15);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>say('Kaarttegels laden niet. Controleer je internet en open de app via een webadres (https).')).addTo(map);
+layer=L.layerGroup().addTo(map);line=L.layerGroup().addTo(map);
+map.on('click',e=>{if(!placing)return;const c=by(placing);c.lat=e.latlng.lat;c.lng=e.latlng.lng;placing=null;$('place').textContent='';change()})}
+else say('De kaart (Leaflet) kon niet laden. Controleer je internet.');
+
+/* Route */
+const hav=(a,b)=>{const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000};
+function order(D){ /* vast begin (index 0), vrij einde */
+ const n=D.length-1;if(n<1)return[0];
+ if(n<=18){const N=1<<n,dp=new Float64Array(N*n).fill(Infinity),p=new Int8Array(N*n);
+  for(let j=0;j<n;j++)dp[(1<<j)*n+j]=D[0][j+1];
+  for(let m=1;m<N;m++)for(let j=0;j<n;j++){const v=dp[m*n+j];if(v===Infinity)continue;
+   for(let k=0;k<n;k++){if(m>>k&1)continue;const i=(m|1<<k)*n+k,w=v+D[j+1][k+1];if(w<dp[i]){dp[i]=w;p[i]=j}}}
+  let m=N-1,j=0;for(let k=1;k<n;k++)if(dp[m*n+k]<dp[m*n+j])j=k;
+  const o=[];for(let t=0;t<n;t++){o.unshift(j+1);const q=p[m*n+j];m^=1<<j;j=q}return[0,...o]}
+ const o=[0],left=new Set([...Array(n).keys()].map(i=>i+1));
+ while(left.size){const l=o[o.length-1],x=[...left].reduce((a,b)=>D[l][b]<D[l][a]?b:a);o.push(x);left.delete(x)}
+ const len=a=>a.slice(1).reduce((s,x,i)=>s+D[a[i]][x],0);let better=true;
+ while(better){better=false;for(let i=1;i<o.length;i++)for(let j=1;j<o.length;j++){const t=[...o];t.splice(j,0,...t.splice(i,1));if(len(t)<len(o)-1){o.splice(0,o.length,...t);better=true}}}
+ return o}
+async function ors(path,body){const key=$('key').value.trim()||CONFIG.ORS_KEY;if(!key)throw Error('Geen API-sleutel (Kleedkamer)');
+ const id=path+JSON.stringify(body);if(cache[id])return cache[id];
+ const r=await fetch(CONFIG.ORS+path,{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw Error(r.status==401||r.status==403?'Sleutel geweigerd':r.status==429?'Daglimiet of te snel':'Routedienst gaf fout '+r.status);
+ return cache[id]=await r.json()}
+async function plan(){const id=++run,start=by(S.start);
+ if(!start||!has(start)){R=null;say('Kies eerst een startcafé dat op de kaart staat.');return render()}
+ const done=S.cafes.filter(c=>c.visited&&has(c)).sort((a,b)=>a.visited-b.visited);
+ const origin=done[done.length-1]||start;
+ const pts=[origin,...S.cafes.filter(c=>todo(c)&&has(c)&&c!==origin)];
+ /* Startcafé eerst zolang er nog niets bezocht is */
+ const xy=c=>[c.lng,c.lat];let seq,res={ok:false};
+ try{let D=pts.map(a=>pts.map(b=>hav(a,b)));
+  if(pts.length>1){const m=await ors('matrix/foot-walking',{locations:pts.map(xy),metrics:['distance']});
+   if(m.distances.some(r=>r.includes(null)))throw Error('Een café is niet te voet bereikbaar, controleer de locaties');D=m.distances}
+  seq=order(D).map(i=>pts[i]);
+  const path=[...done.slice(0,-1),...seq];
+  if(path.length>1){const g=(await ors('directions/foot-walking/geojson',{coordinates:path.map(xy)})).features[0],seg=g.properties.segments,rest=seg.slice(Math.max(done.length-1,0));
+   const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0);
+   res={ok:true,geo:g.geometry.coordinates.map(p=>[p[1],p[0]]),total:sum(seg,'distance'),dist:sum(rest,'distance'),time:sum(rest,'duration'),legs:rest}}
+  else res={ok:true,geo:[],total:0,dist:0,time:0,legs:[]};
+  if(id===run)say('')}
+ catch(e){seq=order(pts.map(a=>pts.map(b=>hav(a,b)))).map(i=>pts[i]);res={ok:false};
+  if(id===run)say(e.message+'. Voorlopige volgorde in vogelvlucht, zonder afstanden of wandeltijd.')}
+ if(id!==run)return;
+ R={...res,seq:seq.map(c=>c.id),origin:origin.id};S.planned=true;Store.save(S);render()}
+function change(){Store.save(S);if(S.planned)plan();else render()}
+
+/* Scherm */
+const cls=c=>c.closed?'closed':c.visited?'visited':c.on?'':'none';
+const row=(c,n,extra)=>`<div class="row" data-id="${c.id}"><span class="shirt ${cls(c)}">${n}</span><div><b>${esc(c.name)}</b><br><small>${esc(extra)}</small></div><button>Open</button></div>`;
+function render(){const act=S.cafes.filter(c=>c.on),vis=act.filter(c=>c.visited),shut=act.filter(c=>c.closed),left=act.filter(todo),scored=S.cafes.map(avg).filter(x=>x!=null);
+ const seq=R?R.seq.map(by).filter(c=>c&&todo(c)):[],nx=seq[0];
+ $('slogan').textContent=!left.length&&vis.length?'De derde helft is begonnen.':vis.length?'Wedstrijdstatus: nog niet uitgespeeld.':S.planned?'De Bierstappers zijn vertrokken!':'Opwarming in de kleedkamer.';
+ $('next').textContent=nx?'Volgende halte: '+nx.name:'Kies een startcafé en stel de route op.';
+ const cell=(v,l)=>`<div><span class="num">${v}</span><small>${l}</small></div>`;
+ $('board').innerHTML=cell(vis.length,'bezocht')+cell(left.length,'te gaan')+cell(shut.length,'gesloten')+cell(scored.length?(scored.reduce((a,b)=>a+b)/scored.length).toFixed(1):'–','gem. score')+cell(R&&R.ok?km(R.total):'–','totale route')+cell(R&&R.ok?min(R.time):'–','nog te stappen');
+ const open=vis.length+left.length;$('prog').style.width=(open?100*vis.length/open:0)+'%';
+ $('start').innerHTML='<option value="">Kies het eerste café…</option>'+S.cafes.filter(c=>has(c)&&c.on).map(c=>`<option value="${c.id}" ${c.id===S.start?'selected':''}>${esc(c.name)}</option>`).join('');
+ let k=R&&R.ok&&R.seq[0]!==(nx&&nx.id)?0:-1;
+ const miss=left.filter(c=>!has(c));
+ $('route').innerHTML=(seq.map((c,i)=>{const leg=R.ok&&R.legs[k+i];return row(c,i+1,leg?`${km(leg.distance||0)}, ${min(leg.duration||0)} stappen`:c.addr)}).join('')||'<p>Nog geen opstelling.</p>')+(miss.length?`<p class="msg">Niet in de route, locatie ontbreekt: ${esc(miss.map(c=>c.name).join(', '))}</p>`:'');
+ $('rank').innerHTML=S.cafes.filter(c=>avg(c)!=null).sort((a,b)=>avg(b)-avg(a)).slice(0,5).map((c,i)=>row(c,i+1,avg(c).toFixed(1)+'/10'+(i?'':' – kampioen van de toog'))).join('')||'<p>De jury heeft nog dorst.</p>';
+ $('list').innerHTML=S.cafes.map((c,i)=>row(c,i+1,c.closed?'Gesloten':c.visited?'Bezocht':!has(c)?'Locatie ontbreekt':!c.on?'Doet niet mee':c.addr||'Te bezoeken')).join('');
+ if(!map)return;layer.clearLayers();line.clearLayers();
+ S.cafes.filter(has).forEach(c=>{const n=seq.indexOf(c)+1;L.marker([c.lat,c.lng],{icon:L.divIcon({className:'pin '+cls(c),html:c.closed?'✕':c.visited?'✓':n||'🍺',iconSize:[30,30]})}).on('click',()=>sheet(c.id)).addTo(layer)});
+ if(R){const geo=R.ok?R.geo:R.seq.map(by).filter(Boolean).map(c=>[c.lat,c.lng]);L.polyline(geo,{color:'#7a1f2b',weight:5,dashArray:R.ok?null:'4 10'}).addTo(line)}}
+
+/* Caféfiche */
+function sheet(id){const c=by(id),d=$('dlg');if(!c)return;
+ const notes=Object.entries(c.notes).filter(([n,t])=>n!==me()&&t).map(([n,t])=>`<p><b>${esc(n)}:</b> ${esc(t)}</p>`).join('');
+ d.innerHTML=`<h2>${esc(c.name)}</h2>
+ <div class="grid"><button data-a="in">${c.visited?'✓ Bezocht (ongedaan)':'🍺 Ingecheckt'}</button><button data-a="dep">👋 Vertrokken</button><button data-a="shut">${c.closed?'Toch open':'✕ Gesloten'}</button><button data-a="go">Zet op kaart</button></div>
+ <div class="grid"><label>Aankomst<input type="time" class="full" data-f="arr" value="${c.arr}"></label><label>Vertrek<input type="time" class="full" data-f="dep" value="${c.dep}"></label></div>
+ <b>Score van ${esc(me())}</b><div class="scores">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-s="${n}" class="${c.scores[me()]===n?'sel':''}">${n}</button>`).join('')}</div>
+ <p><textarea data-f="note" placeholder="Jouw notities">${esc(c.notes[me()]||'')}</textarea></p>${notes}
+ <details><summary>Gegevens aanpassen</summary><p><input class="full" data-f="name" value="${esc(c.name)}" aria-label="Naam"></p><p><input class="full" data-f="addr" value="${esc(c.addr)}" placeholder="Adres"></p><p><label><input type="checkbox" data-f="on" ${c.on?'checked':''}> Doet mee aan de tocht</label></p><button data-a="del">Verwijder café</button></details>
+ <button class="big" data-a="x">Klaar</button>`;
+ d.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(b.dataset.s){c.scores[me()]=+b.dataset.s;Store.save(S);render();return sheet(id)}
+  if(a==='x')return d.close();
+  if(a==='go'){d.close();placing=id;tab('kaart');$('place').textContent='Tik op de kaart waar '+c.name+' ligt.';return}
+  if(a==='del'){if(!confirm('Café verwijderen?'))return;S.cafes=S.cafes.filter(x=>x!==c);if(S.start===id){S.start='';S.planned=false;R=null}d.close();return change()}
+  if(a==='in'){if(c.visited){c.visited=0;c.arr=c.dep=''}else{c.visited=Date.now();c.arr=c.arr||now();c.closed=false}}
+  if(a==='dep')c.dep=now();
+  if(a==='shut'){c.closed=!c.closed;if(c.closed)c.visited=0}
+  change();sheet(id)};
+ d.onchange=e=>{const f=e.target.dataset.f,v=e.target.value;if(!f)return;
+  if(f==='note')c.notes[me()]=v;else if(f==='on')c.on=e.target.checked;else c[f]=v;
+  if(f==='on')change();else{Store.save(S);render()}};
+ if(!d.open)d.showModal()}
+
+function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='kaart'&&map)map.invalidateSize()}
+document.querySelector('nav').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+document.querySelector('main').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)sheet(r.dataset.id)});
+$('start').onchange=e=>{S.start=e.target.value;change()};
+$('opt').onclick=()=>plan();
+$('add').onclick=()=>{const name=(prompt('Naam van het café?')||'').trim();if(!name)return;const c={...seed().cafes[0],on:true,id:'u'+Date.now(),name,addr:'',lat:null,lng:null};S.cafes.push(c);change();sheet(c.id)};
+['me','key'].forEach(i=>{$(i).value=Store.get('bs_'+i);$(i).onchange=()=>Store.set('bs_'+i,$(i).value)});
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='bierstappers-'+me()+'.json';a.click()};
+$('imp').onclick=()=>$('file').click();
+/* Samenvoegen: scores en notities van iedereen blijven behouden */
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cafes))throw 0;
+ d.cafes.forEach(n=>{if(!/^[cu]\d+$/.test(n.id))return;const o=by(n.id),x={...seed().cafes[0],...n};
+  x.lat=typeof x.lat==='number'?x.lat:null;x.lng=typeof x.lng==='number'?x.lng:null;x.arr=/^\d\d:\d\d$/.test(x.arr)?x.arr:'';x.dep=/^\d\d:\d\d$/.test(x.dep)?x.dep:'';
+  if(!o)return S.cafes.push(x);
+  Object.assign(o.scores,x.scores);Object.assign(o.notes,x.notes);o.visited=o.visited||x.visited;o.closed=o.closed||x.closed;o.arr=o.arr||x.arr;o.dep=o.dep||x.dep;if(!has(o)){o.lat=x.lat;o.lng=x.lng}});
+ S.start=S.start||d.start||'';change();say('Gegevens samengevoegd.')}catch(err){say('Dit is geen geldig Bierstappers-bestand.')}e.target.value=''};
+$('reset').onclick=()=>{if(!confirm('Alle check-ins, scores en notities wissen?'))return;S.cafes.forEach(c=>Object.assign(c,{visited:0,closed:false,arr:'',dep:'',scores:{},notes:{}}));S.planned=false;R=null;change()};
+if(S.planned)plan();else render();
+</script></body></html>
